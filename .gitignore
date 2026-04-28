@@ -1,0 +1,25 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local agent state (per-user, never committed)
+.claude/
+.opencode/
+
+# Converted PDFs are derived artefacts — keep the directory, not its contents
+documents-from-user/pdfs-converted/*
+!documents-from-user/pdfs-converted/.gitkeep
+
+# Source PDFs are user content — same treatment
+documents-from-user/pdfs/*
+!documents-from-user/pdfs/.gitkeep
