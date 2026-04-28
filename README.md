@@ -39,7 +39,8 @@ basic-memory project add no-peeking-please "$(pwd)"
 
 ```
 .
-├── run.sh                 # one-command launcher (loads .env, starts proxy, runs opencode)
+├── run.sh                 # one-command launcher (loads .env, starts proxy, runs opencode TUI)
+├── run-web.sh             # like run.sh but launches `opencode web` bound to your Tailscale IP
 ├── README.md              # you're reading it
 ├── AGENTS.md              # guidance for any coding agent working in this repo
 ├── opencode.json          # project-local OpenCode config (merges with global)
@@ -90,6 +91,31 @@ After significant file moves or large content changes, reindex the knowledge gra
 ```bash
 basic-memory reindex -p no-peeking-please
 ```
+
+## Run from another device over Tailscale
+
+`./run-web.sh` boots the same proxy + workspace but launches `opencode web` — a headless OpenCode server with a bundled browser UI — bound to this machine's Tailscale IPv4 address. Anything else on the same tailnet (e.g. your phone) can drive the agent from a browser.
+
+**Prerequisites**
+
+- [Tailscale](https://tailscale.com/download) installed and signed-in on both the host machine and the device you'll use to connect (phone, laptop, etc.). `tailscale status` on the host should show it's online.
+- A long random password set in `.env` as `OPENCODE_SERVER_PASSWORD` — gates HTTP basic auth on the web UI.
+
+**On the host:**
+
+```bash
+./run-web.sh
+# → opencode web → http://100.x.y.z:4096
+# → auth: basic (username: opencode, password: from .env)
+```
+
+The launcher resolves your Tailscale IPv4 via `tailscale ip -4` and binds the server to it — the listener is invisible to your LAN/Wi-Fi, only reachable from devices on your tailnet. Override with `OPENCODE_WEB_HOST` / `OPENCODE_WEB_PORT` in `.env` if you need a different interface or port.
+
+**On the phone:** open the printed URL in any browser. Username defaults to `opencode`; the password is whatever you put in `.env`.
+
+**Why HTTP, not HTTPS?** Tailscale's WireGuard tunnel already encrypts everything between the two devices, so plain HTTP is safe inside the tailnet. iOS/Android may show a "Not Secure" badge in the address bar — that warning is about the lack of TLS on the HTTP layer, not about an actual transport-level leak. If you'd rather have a real `https://<machine>.<tailnet>.ts.net` URL, run `tailscale serve --bg --https=443 http://127.0.0.1:4096` separately; that's outside the scope of this script.
+
+**Public internet access** is intentionally not supported here. If you ever want it, look at `tailscale funnel` — and think hard before you do.
 
 ## Convert PDFs to markdown
 

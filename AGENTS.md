@@ -12,7 +12,8 @@ A starter workspace for a private AI coding stack: OpenCode → Tinfoil proxy �
 
 ```
 no-peeking-please/
-├── run.sh                      # single-command launcher (loads .env, starts proxy, runs opencode)
+├── run.sh                      # single-command launcher (loads .env, starts proxy, runs opencode TUI)
+├── run-web.sh                  # like run.sh but launches `opencode web` bound to the Tailscale IPv4
 ├── opencode.json               # project-local OpenCode config (required at repo root)
 ├── .env / .env.example         # secrets; .env is gitignored, both run.sh and the proxy script auto-source it
 ├── docs/
@@ -30,6 +31,8 @@ no-peeking-please/
 
 - **Single-command bootstrap**: `./run.sh` is the canonical way users start everything. It sources `.env`, starts the Tinfoil proxy in the background if port 9099 is free, then `exec`s `opencode`. Don't introduce alternative paths (no `~/.zshrc` exports, no `direnv`).
 
+- **Web frontend (optional)**: `./run-web.sh` is a sibling launcher for remote use over Tailscale. Same `.env`, same proxy, same `opencode.json` sandbox — but `exec`s `opencode web --hostname <tailscale-ipv4> --port <port>` instead of the TUI. Requires `OPENCODE_SERVER_PASSWORD` in `.env` (HTTP basic auth, username defaults to `opencode`). The bind host comes from `tailscale ip -4` unless `OPENCODE_WEB_HOST` is set.
+
 - **OpenCode config discovery**: OpenCode looks for `opencode.json` in the current directory or walks up to the nearest git dir. It **merges** with `~/.config/opencode/opencode.json`; project values win on conflicts. Launching `opencode` from the repo (or via `./run.sh`) picks up the project config.
 
 - **Tinfoil provider**: `opencode.json` declares a custom OpenAI-compatible provider `tinfoil` pointing at `http://localhost:9099/v1`. OpenCode reads `{env:TINFOIL_API_KEY}` from the **process** environment — `.env` must be sourced before launching, which `run.sh` and `scripts/tinfoil-proxy.sh` both handle automatically.
@@ -44,7 +47,7 @@ no-peeking-please/
 
 - `external_directory: "deny"` — no reads, edits, or globs outside the repo root.
 - `.env` / `.env.*` are read-deny and write-deny except `.env.example`.
-- `bash` defaults to `ask`. A narrow allowlist covers safe verbs (`ls`, `cat`, `grep`, `find .`, `git status`/`diff`/`log`/`show`, `./run.sh`, `./scripts/convert-pdfs.sh`, `basic-memory *`). Denials cover `sudo`, destructive `rm -rf` patterns, piped curl/wget installs, and any `cd` that leaves the project (`cd ..`, `cd /...`, `cd ~...`).
+- `bash` defaults to `ask`. A narrow allowlist covers safe verbs (`ls`, `cat`, `grep`, `find .`, `git status`/`diff`/`log`/`show`, `./run.sh`, `./run-web.sh`, `./scripts/convert-pdfs.sh`, `basic-memory *`, `tailscale ip *`, `tailscale status`). Denials cover `sudo`, destructive `rm -rf` patterns, piped curl/wget installs, and any `cd` that leaves the project (`cd ..`, `cd /...`, `cd ~...`).
 - `webfetch` and `websearch` are `ask`.
 
 **Operating posture**: the agent must respect these rules and not look for ways around them. If a task genuinely requires touching a denied path or running a blocked command, surface that to the user, explain why, and let them decide whether to amend the permission block or run the command manually. Do not chain allowlisted commands to achieve a denied effect.
@@ -58,6 +61,7 @@ This is a soft boundary, not a security boundary — a malicious or careless age
 - **The markdown files in this repo are knowledge-graph content**. Treat user notes as personal data — confirm before deleting or rewriting prose authored by the user.
 - **`opencode.json` must stay at repo root** (not `config/opencode.json`) — that's where OpenCode's config loader looks.
 - **Show before writing host files**. The sandbox already denies external paths; if the user asks for something host-level (e.g. `~/.config/opencode/`), surface it explicitly and ask before writing.
+- **Never bind `opencode web` to `0.0.0.0`**. `./run-web.sh` resolves `tailscale ip -4` deliberately so the listener stays off the local LAN/Wi-Fi — only tailnet peers can reach it. If the user wants a different interface they can set `OPENCODE_WEB_HOST` in `.env`; do not edit the launcher to default to `0.0.0.0` "for convenience".
 
 ## When the user asks to convert PDFs
 
